@@ -1,0 +1,1234 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MiniPad 9 Studio — Custom Bàn Phím Mini (Pro Micro)</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --bg-card: #121931;
+      --bg-elev: #192241;
+      --bg-input: #0e1529;
+      --border: #27345c;
+      --border-hi: #4b6bff;
+      --text: #eef2ff;
+      --muted: #93a3c8;
+      --accent: #4b7bff;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top left, #17224a 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 18px;
+      line-height: 1.45;
+    }
+    .container { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+
+    /* Header */
+    .topbar {
+      background: rgba(18, 25, 49, 0.92);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      backdrop-filter: blur(8px);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 42px; height: 42px; border-radius: 11px;
+      background: linear-gradient(135deg, #4b7bff, #7c3aed);
+      display: grid; place-items: center; font-size: 20px; font-weight: 700;
+      box-shadow: 0 6px 18px rgba(75, 123, 255, 0.35);
+    }
+    .brand h1 { font-size: 18px; font-weight: 700; letter-spacing: 0.2px; }
+    .brand p { font-size: 12px; color: var(--muted); }
+
+    .conn-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 7px 13px; border-radius: 999px;
+      font-size: 13px; font-weight: 600;
+      background: var(--bg-elev); border: 1px solid var(--border);
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--warn); }
+    .pill.connected .dot { background: var(--accent-2); box-shadow: 0 0 10px var(--accent-2); }
+    .pill.connected { border-color: rgba(34, 197, 94, 0.5); color: #bbf7d0; }
+
+    /* Buttons */
+    button {
+      font-family: inherit; cursor: pointer; border: none;
+      border-radius: 10px; font-weight: 600; font-size: 13px;
+      padding: 9px 14px; transition: all 0.15s ease;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: #3b6bf5; transform: translateY(-1px); }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-success:hover:not(:disabled) { background: #15803d; transform: translateY(-1px); }
+    .btn-secondary { background: var(--bg-elev); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover:not(:disabled) { border-color: var(--border-hi); background: #222e54; }
+    .btn-danger { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+    .btn-danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.25); }
+
+    /* Toolbar */
+    .toolbar {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .toolbar-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    /* Progress bar */
+    .sync-wrap { display: none; align-items: center; gap: 10px; width: 100%; padding-top: 4px; }
+    .sync-wrap.show { display: flex; }
+    .progress-track { flex: 1; height: 7px; background: var(--bg-input); border-radius: 99px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width 0.15s; }
+    .sync-label { font-size: 12px; color: var(--muted); min-width: 170px; text-align: right; }
+
+    /* Main Grid */
+    .main-grid { display: grid; grid-template-columns: 1.08fr 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 920px) { .main-grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+
+    /* Layer Tabs */
+    .layer-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: var(--bg-input); padding: 5px; border-radius: 12px; border: 1px solid var(--border); }
+    .layer-tab {
+      background: transparent; color: var(--muted); padding: 9px; border-radius: 9px; font-size: 13px;
+    }
+    .layer-tab.active { background: var(--bg-elev); color: #fff; border: 1px solid var(--border-hi); }
+
+    /* Keyboard Visual */
+    .pad-shell {
+      background: linear-gradient(160deg, #0d1326, #141c38);
+      border: 1.5px solid #2b3a67;
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 14px 32px rgba(0,0,0,0.35);
+    }
+    .pad-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+    }
+    .keycap {
+      position: relative;
+      aspect-ratio: 1 / 0.96;
+      background: linear-gradient(180deg, #212c52, #17203d);
+      border: 1.5px solid #324273;
+      border-bottom: 4px solid #0e1429;
+      border-radius: 12px;
+      padding: 8px;
+      display: flex; flex-direction: column; justify-content: space-between;
+      text-align: left;
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 0.1s, border-color 0.15s, box-shadow 0.15s;
+    }
+    .keycap:hover { border-color: #6b8cff; }
+    .keycap.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(75, 123, 255, 0.35), inset 0 0 14px rgba(75, 123, 255, 0.18);
+    }
+    .keycap.pressed-live {
+      transform: translateY(2px);
+      border-color: var(--accent-2);
+      box-shadow: 0 0 18px rgba(34, 197, 94, 0.55);
+      background: linear-gradient(180deg, #1b3d35, #142a2d);
+    }
+    .key-id { font-size: 11px; font-weight: 700; color: #7e93c9; display: flex; justify-content: space-between; align-items: center; }
+    .key-badge { width: 7px; height: 7px; border-radius: 50%; background: #4b7bff; }
+    .key-badge.empty { background: #3b476b; }
+    .key-label {
+      font-size: 12px; font-weight: 700; color: #fff;
+      word-break: break-word; overflow: hidden;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    }
+
+    /* Encoder Knob Visual */
+    .knob-wrap {
+      display: grid; place-items: center;
+    }
+    .knob-circle {
+      width: 100%; max-width: 84px; aspect-ratio: 1;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #37477a, #171f3b 70%);
+      border: 2.5px solid #41558f;
+      box-shadow: 0 8px 18px rgba(0,0,0,0.45), inset 0 2px 4px rgba(255,255,255,0.12);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      cursor: pointer; position: relative; transition: all 0.15s;
+    }
+    .knob-circle::before {
+      content: ""; position: absolute; top: 9px; width: 4px; height: 12px;
+      border-radius: 99px; background: var(--accent);
+    }
+    .knob-circle:hover { border-color: var(--accent); }
+    .knob-circle.selected { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(75,123,255,0.35); }
+    .knob-circle.pressed-live { border-color: var(--accent-2); box-shadow: 0 0 20px rgba(34,197,94,0.6); }
+    .knob-text { font-size: 10px; font-weight: 700; color: var(--muted); margin-top: 14px; }
+
+    /* Encoder Action Cards */
+    .section-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); font-weight: 700; }
+    .enc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .enc-card {
+      background: var(--bg-elev); border: 1.5px solid var(--border);
+      border-radius: 11px; padding: 10px; text-align: left; color: var(--text);
+      display: flex; flex-direction: column; gap: 4px; cursor: pointer;
+    }
+    .enc-card:hover { border-color: #6b8cff; }
+    .enc-card.selected { border-color: var(--accent); background: #1c2850; }
+    .enc-card.pressed-live { border-color: var(--accent-2); box-shadow: 0 0 14px rgba(34,197,94,0.45); }
+    .enc-card small { font-size: 11px; color: var(--muted); }
+    .enc-card strong { font-size: 12.5px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Hardware Settings Box */
+    .hw-box {
+      background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .hw-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .hw-row label { font-size: 12.5px; color: #cbd5f5; }
+    .hw-row small { display: block; font-size: 11px; color: var(--muted); }
+
+    /* Toggle Switch */
+    .switch { position: relative; width: 44px; height: 24px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; inset: 0; background: #2c385e; border-radius: 99px; transition: 0.2s; cursor: pointer;
+    }
+    .slider::before {
+      content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px;
+      background: #fff; border-radius: 50%; transition: 0.2s;
+    }
+    .switch input:checked + .slider { background: var(--accent); }
+    .switch input:checked + .slider::before { transform: translateX(20px); }
+
+    /* Live Monitor Bar */
+    .live-bar {
+      background: rgba(34, 197, 94, 0.08);
+      border: 1px solid rgba(34, 197, 94, 0.28);
+      border-radius: 10px; padding: 9px 12px;
+      display: flex; justify-content: space-between; align-items: center; font-size: 12.5px;
+    }
+    .live-bar strong { color: #86efac; }
+
+    /* Right Editor */
+    .editor-head { display: flex; justify-content: space-between; align-items: center; }
+    .editor-head h2 { font-size: 16px; }
+    .slot-pill {
+      font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+      background: rgba(75,123,255,0.16); color: #93b4ff; border: 1px solid rgba(75,123,255,0.35);
+    }
+
+    .type-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .type-btn {
+      background: var(--bg-elev); color: var(--muted); border: 1.5px solid var(--border);
+      padding: 10px 8px; border-radius: 10px; font-size: 12.5px; text-align: center;
+    }
+    .type-btn.active { background: rgba(75,123,255,0.18); color: #fff; border-color: var(--accent); }
+
+    .mod-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .mod-btn {
+      background: var(--bg-elev); color: var(--muted); border: 1.5px solid var(--border);
+      padding: 9px 6px; border-radius: 9px; font-size: 13px;
+    }
+    .mod-btn.active { background: var(--accent); color: #fff; border-color: #7ca0ff; }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    select, input[type="text"], input[type="number"] {
+      width: 100%; background: var(--bg-input); color: var(--text);
+      border: 1.5px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; font-size: 13.5px; font-family: inherit;
+      outline: none;
+    }
+    select:focus, input:focus { border-color: var(--accent); }
+    .hint { font-size: 11.5px; color: var(--muted); }
+
+    .record-btn {
+      width: 100%; background: rgba(245, 158, 11, 0.12); color: #fcd34d;
+      border: 1.5px dashed rgba(245, 158, 11, 0.5); padding: 10px;
+    }
+    .record-btn.recording {
+      background: rgba(239, 68, 68, 0.22); color: #fecaca; border-color: var(--danger);
+      animation: pulse 1s infinite;
+    }
+    @keyframes pulse { 50% { opacity: 0.7; } }
+
+    .preset-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+    .preset-chip {
+      background: var(--bg-input); color: #c7d6ff; border: 1px solid var(--border);
+      padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 500;
+    }
+    .preset-chip:hover { border-color: var(--accent); color: #fff; }
+
+    /* Serial Monitor */
+    .console-card { padding: 12px 16px; }
+    .console-head { display: flex; justify-content: space-between; align-items: center; }
+    .console-log {
+      margin-top: 8px; height: 115px; overflow-y: auto;
+      background: #070b16; border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px 11px; font-family: Consolas, monospace; font-size: 12px; color: #94a3b8;
+    }
+    .log-tx { color: #60a5fa; }
+    .log-rx { color: #4ade80; }
+    .log-err { color: #f87171; }
+    .log-sys { color: #fbbf24; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(4, 7, 16, 0.75);
+      display: none; place-items: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal {
+      max-width: 600px; width: 100%; background: var(--bg-card);
+      border: 1px solid var(--border); border-radius: 16px; padding: 20px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .modal h3 { font-size: 16px; }
+    .modal ol { padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: #dbe4ff; }
+    .modal code { background: var(--bg-input); padding: 2px 6px; border-radius: 6px; color: #93c5fd; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; z-index: 60;
+      background: #172144; border: 1px solid var(--accent); color: #fff;
+      padding: 11px 16px; border-radius: 11px; font-size: 13px; font-weight: 600;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+      transform: translateY(80px); opacity: 0; transition: all 0.22s;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- HEADER -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">⌨</div>
+        <div>
+          <h1>MiniPad 9 Studio</h1>
+          <p>Arduino Pro Micro (ATmega32U4) • Đồng bộ Firmware v2 qua Web Serial</p>
+        </div>
+      </div>
+      <div class="conn-bar">
+        <div id="connPill" class="pill"><span class="dot"></span><span id="connText">Chưa kết nối — Chế độ Demo</span></div>
+        <button id="btnGuide" class="btn-secondary">Hướng dẫn</button>
+        <button id="btnConnect" class="btn-primary">Kết nối USB</button>
+      </div>
+    </header>
+
+    <!-- TOOLBAR -->
+    <section class="toolbar">
+      <div class="toolbar-group">
+        <button id="btnRead" class="btn-secondary" disabled>Đọc từ mạch</button>
+        <button id="btnSaveAll" class="btn-success">Lưu toàn bộ vào mạch</button>
+        <button id="btnReset" class="btn-danger">Khôi phục mặc định</button>
+      </div>
+      <div class="toolbar-group">
+        <button id="btnExport" class="btn-secondary">Xuất JSON</button>
+        <button id="btnImport" class="btn-secondary">Nhập JSON</button>
+        <input id="fileImport" type="file" accept=".json" hidden />
+      </div>
+      <div id="syncWrap" class="sync-wrap">
+        <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+        <div id="syncLabel" class="sync-label">Đang đồng bộ...</div>
+      </div>
+    </section>
+
+    <!-- MAIN WORKSPACE -->
+    <main class="main-grid">
+      <!-- LEFT: VISUAL KEYPAD -->
+      <section class="card">
+        <div class="layer-tabs">
+          <button id="tabLayer0" class="layer-tab active" onclick="switchLayer(0)">Layer 1 (Chính)</button>
+          <button id="tabLayer1" class="layer-tab" onclick="switchLayer(1)">Layer 2 (Phụ)</button>
+        </div>
+
+        <div class="pad-shell">
+          <div class="pad-grid" id="padGrid"></div>
+        </div>
+
+        <div class="section-title">Núm xoay KY-040 (Rotary Encoder)</div>
+        <div class="enc-grid" id="encGrid"></div>
+
+        <div class="hw-box">
+          <div class="section-title">Cài đặt phần cứng (Lưu trong EEPROM)</div>
+          <div class="hw-row">
+            <div>
+              <label for="chkHalfStep">Chế độ Half-Step cho KY-040</label>
+              <small>Bật nếu phải xoay 2 nấc mới nhận 1 lần tăng/giảm</small>
+            </div>
+            <label class="switch">
+              <input id="chkHalfStep" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="hw-row">
+            <div>
+              <label for="inpShutdownHold">Thời gian giữ phím tắt máy (ms)</label>
+              <small>Mặc định 2000ms (2 giây) để tránh bấm nhầm</small>
+            </div>
+            <input id="inpShutdownHold" type="number" min="300" max="10000" step="100" value="2000" style="width:110px" />
+          </div>
+          <div class="field">
+            <label for="inpWebUrl">Link Web cấu hình (tùy chọn — giữ núm xoay 3 giây để tự mở)</label>
+            <input id="inpWebUrl" type="text" maxlength="56" placeholder="VD: https://tenban.github.io/minipad9/" />
+          </div>
+        </div>
+
+        <div class="live-bar">
+          <span>Kiểm tra phím trực tiếp:</span>
+          <strong id="liveStatus">Sẵn sàng (bấm phím trên mạch để thử)</strong>
+        </div>
+      </section>
+
+      <!-- RIGHT: SLOT EDITOR -->
+      <section class="card">
+        <div class="editor-head">
+          <h2 id="editorTitle">Phím 1 — Layer 1</h2>
+          <span id="editorBadge" class="slot-pill">Slot 0</span>
+        </div>
+
+        <div class="field">
+          <label>Loại hành động</label>
+          <div class="type-grid" id="typeGrid">
+            <button class="type-btn" data-type="0">Không gán</button>
+            <button class="type-btn" data-type="1">Tổ hợp phím</button>
+            <button class="type-btn" data-type="2">Media / Hệ thống</button>
+            <button class="type-btn" data-type="3">Chuỗi văn bản</button>
+            <button class="type-btn" data-type="4">Mở App / Web</button>
+            <button class="type-btn" data-type="5">Đặc biệt</button>
+          </div>
+        </div>
+
+        <!-- PANEL 1: COMBO -->
+        <div id="panelCombo" class="field" style="gap:10px">
+          <label>Phím bổ trợ (Modifiers)</label>
+          <div class="mod-grid">
+            <button class="mod-btn" data-mod="1">Ctrl</button>
+            <button class="mod-btn" data-mod="2">Shift</button>
+            <button class="mod-btn" data-mod="4">Alt</button>
+            <button class="mod-btn" data-mod="8">Win</button>
+          </div>
+          <button id="btnRecord" class="record-btn">Ghi phím tự động (Bấm tổ hợp trên bàn phím)</button>
+          <div class="field">
+            <label for="selHidKey">Phím chính (USB HID Usage ID)</label>
+            <select id="selHidKey"></select>
+          </div>
+        </div>
+
+        <!-- PANEL 2: MEDIA -->
+        <div id="panelMedia" class="field" style="display:none">
+          <label for="selMedia">Chức năng Media / Hệ thống</label>
+          <select id="selMedia"></select>
+        </div>
+
+        <!-- PANEL 3: TEXT -->
+        <div id="panelText" class="field" style="display:none">
+          <label for="inpText">Chuỗi văn bản sẽ tự động gõ (tối đa 32 ký tự ASCII)</label>
+          <input id="inpText" type="text" maxlength="32" placeholder="VD: hello@gmail.com" />
+          <span class="hint">Tránh ký tự dấu gạch đứng "|" và gõ không dấu để không bị bộ gõ tiếng Việt làm lệch.</span>
+        </div>
+
+        <!-- PANEL 4: RUN APP / WEB -->
+        <div id="panelRun" class="field" style="display:none">
+          <label for="inpRun">Tên lệnh Windows hoặc đường dẫn Web (tối đa 32 ký tự)</label>
+          <input id="inpRun" type="text" maxlength="32" placeholder="VD: notepad, calc, https://youtube.com" />
+          <span class="hint">Mạch sẽ tự bấm Win+R → gõ lệnh → Enter. Nếu đang bật UniKey tiếng Việt, khuyên dùng cách ghim Taskbar (Win+1..9) ở mục Tổ hợp phím.</span>
+        </div>
+
+        <!-- PANEL 5: SPECIAL -->
+        <div id="panelSpecial" class="field" style="display:none">
+          <label for="selSpecial">Chức năng đặc biệt trên mạch</label>
+          <select id="selSpecial"></select>
+        </div>
+
+        <button id="btnApplySlot" class="btn-primary" style="padding:12px">Áp dụng & Lưu vào mạch</button>
+
+        <div class="field">
+          <label>Gán nhanh (Preset 1-click)</label>
+          <div class="preset-grid" id="presetGrid"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- SERIAL MONITOR -->
+    <section class="card console-card">
+      <div class="console-head">
+        <span class="section-title">Serial Monitor (115200 baud)</span>
+        <button class="btn-secondary" style="padding:5px 10px;font-size:11.5px" onclick="clearLog()">Xóa log</button>
+      </div>
+      <div id="consoleLog" class="console-log"></div>
+    </section>
+  </div>
+
+  <!-- HELP MODAL -->
+  <div id="helpModal" class="modal-backdrop">
+    <div class="modal">
+      <h3>Hướng dẫn kết nối & đồng bộ với Pro Micro</h3>
+      <ol>
+        <li>Mở file <code>MiniPad9_Firmware.ino</code> bằng Arduino IDE, cài thư viện <code>HID-Project</code> (của NicoHood).</li>
+        <li>Chọn Board là <code>Arduino Leonardo</code>, chọn đúng cổng COM rồi bấm <strong>Upload</strong> (chỉ làm 1 lần).</li>
+        <li>Mở trang <code>MiniPad9_Studio.html</code> trên <strong>Chrome</strong> hoặc <strong>Edge</strong>, bấm <strong>Kết nối USB</strong> và chọn cổng <code>Arduino Leonardo</code>.</li>
+        <li>Nếu mở trực tiếp file từ ổ cứng (<code>file:///...</code>) mà trình duyệt không cho kết nối USB, hãy up file này (đổi tên thành <code>index.html</code>) lên GitHub Pages hoặc mở qua <code>localhost</code>.</li>
+        <li>Sau khi bấm <strong>Lưu toàn bộ vào mạch</strong>, cấu hình nằm cố định trong EEPROM — bạn có thể đóng trình duyệt và dùng trên mọi máy tính.</li>
+      </ol>
+      <div style="display:flex;justify-content:flex-end">
+        <button class="btn-primary" onclick="closeHelp()">Đã hiểu</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // ===================== DANH MỤC MÃ PHÍM & PRESET =====================
+    const HID_KEYS = [
+      [0, 'Không có phím chính (Chỉ dùng Modifier)'],
+      ...Array.from({length: 26}, (_, i) => [4 + i, `${String.fromCharCode(65 + i)} [${4 + i}]`]),
+      [30,'1 [30]'],[31,'2 [31]'],[32,'3 [32]'],[33,'4 [33]'],[34,'5 [34]'],
+      [35,'6 [35]'],[36,'7 [36]'],[37,'8 [37]'],[38,'9 [38]'],[39,'0 [39]'],
+      [40,'Enter [40]'],[41,'Esc [41]'],[42,'Backspace [42]'],[43,'Tab [43]'],[44,'Space [44]'],
+      [45,'- (Trừ) [45]'],[46,'= (Bằng) [46]'],[47,'[ [47]'],[48,'] [48]'],
+      ...Array.from({length: 12}, (_, i) => [58 + i, `F${i + 1} [${58 + i}]`]),
+      [70,'PrintScreen [70]'],[73,'Insert [73]'],[74,'Home [74]'],[75,'Page Up [75]'],
+      [76,'Delete [76]'],[77,'End [77]'],[78,'Page Down [78]'],
+      [79,'Mũi tên Phải [79]'],[80,'Mũi tên Trái [80]'],[81,'Mũi tên Xuống [81]'],[82,'Mũi tên Lên [82]']
+    ];
+
+    const HID_SHORT = Object.fromEntries(HID_KEYS.map(([id, label]) => [id, label.split(' [')[0]]));
+
+    const MEDIA_LIST = [
+      [1, 'Tăng âm lượng (Vol +)', 'Vol +'],
+      [2, 'Giảm âm lượng (Vol -)', 'Vol -'],
+      [3, 'Tắt/Bật tiếng (Mute)', 'Mute'],
+      [4, 'Phát / Tạm dừng (Play/Pause)', 'Play/Pause'],
+      [5, 'Bài tiếp theo (Next)', 'Next'],
+      [6, 'Bài trước đó (Prev)', 'Prev'],
+      [7, 'Dừng phát (Stop)', 'Stop'],
+      [8, 'Tăng độ sáng màn hình', 'Sáng +'],
+      [9, 'Giảm độ sáng màn hình', 'Sáng -'],
+      [10, 'Mở Máy tính (Calculator)', 'Calc'],
+      [11, 'Mở File Explorer', 'Explorer'],
+      [12, 'Mở Trình duyệt (Home)', 'Browser']
+    ];
+
+    const SPECIAL_LIST = [
+      [1, 'Chuyển Layer (Layer 1 ↔ Layer 2)', 'Đổi Layer'],
+      [2, 'Giữ phím để Tắt máy (Win+X → U → U)', 'Tắt máy'],
+      [3, 'Mở Link Web cấu hình (đã nhập ở dưới)', 'Mở Web'],
+      [4, 'Khóa màn hình Windows (Win+L)', 'Khóa máy'],
+      [5, 'Chế độ Ngủ (Sleep: Win+X → U → S)', 'Ngủ máy']
+    ];
+
+    const PRESETS = [
+      { name: 'Copy',      type: 1, mod: 1,  key: 6,  text: '' },
+      { name: 'Paste',     type: 1, mod: 1,  key: 25, text: '' },
+      { name: 'Cut',       type: 1, mod: 1,  key: 27, text: '' },
+      { name: 'Undo',      type: 1, mod: 1,  key: 29, text: '' },
+      { name: 'Chụp màn hình', type: 1, mod: 10, key: 22, text: '' },
+      { name: 'UniKey',    type: 1, mod: 3,  key: 0,  text: '' },
+      { name: 'App Taskbar #1', type: 1, mod: 8, key: 30, text: '' },
+      { name: 'Vol +',     type: 2, mod: 0,  key: 1,  text: '' },
+      { name: 'Vol -',     type: 2, mod: 0,  key: 2,  text: '' },
+      { name: 'Mute',      type: 2, mod: 0,  key: 3,  text: '' },
+      { name: 'Play/Pause',type: 2, mod: 0,  key: 4,  text: '' },
+      { name: 'Đổi Layer', type: 5, mod: 0,  key: 1,  text: '' },
+      { name: 'Tắt máy 2s',type: 5, mod: 0,  key: 2,  text: '' },
+      { name: 'Khóa máy',  type: 5, mod: 0,  key: 4,  text: '' }
+    ];
+
+    const SLOT_NAMES = [
+      'Phím 1 (K1)','Phím 2 (K2)','Phím 3 (K3)','Phím 4 (K4)',
+      'Phím 5 (K5)','Phím 6 (K6)','Phím 7 (K7)','Phím 8 (K8)','Phím 9 (K9)',
+      'Núm xoay trái (CCW)','Núm xoay phải (CW)','Nhấn núm xoay (SW)'
+    ];
+
+    // Map KeyboardEvent.code -> USB HID Usage ID
+    const CODE_TO_HID = {
+      KeyA:4,KeyB:5,KeyC:6,KeyD:7,KeyE:8,KeyF:9,KeyG:10,KeyH:11,KeyI:12,KeyJ:13,
+      KeyK:14,KeyL:15,KeyM:16,KeyN:17,KeyO:18,KeyP:19,KeyQ:20,KeyR:21,KeyS:22,
+      KeyT:23,KeyU:24,KeyV:25,KeyW:26,KeyX:27,KeyY:28,KeyZ:29,
+      Digit1:30,Digit2:31,Digit3:32,Digit4:33,Digit5:34,Digit6:35,Digit7:36,Digit8:37,Digit9:38,Digit0:39,
+      Enter:40,Escape:41,Backspace:42,Tab:43,Space:44,Minus:45,Equal:46,BracketLeft:47,BracketRight:48,
+      F1:58,F2:59,F3:60,F4:61,F5:62,F6:63,F7:64,F8:65,F9:66,F10:67,F11:68,F12:69,
+      PrintScreen:70,Insert:73,Home:74,PageUp:75,Delete:76,End:77,PageDown:78,
+      ArrowRight:79,ArrowLeft:80,ArrowDown:81,ArrowUp:82
+    };
+
+    // ===================== TRẠNG THÁI ỨNG DỤNG =====================
+    function createDefaultConfig() {
+      return {
+        halfStep: false,
+        shutdownHoldMs: 2000,
+        webUrl: '',
+        layers: [
+          [
+            { type:1, mod:5,  key:28, text:'' }, // K1 Ctrl+Alt+Y
+            { type:1, mod:5,  key:7,  text:'' }, // K2 Ctrl+Alt+D
+            { type:1, mod:5,  key:10, text:'' }, // K3 Ctrl+Alt+G
+            { type:1, mod:10, key:22, text:'' }, // K4 Shift+Win+S
+            { type:1, mod:3,  key:0,  text:'' }, // K5 Ctrl+Shift
+            { type:1, mod:1,  key:6,  text:'' }, // K6 Ctrl+C
+            { type:1, mod:1,  key:25, text:'' }, // K7 Ctrl+V
+            { type:1, mod:1,  key:27, text:'' }, // K8 Ctrl+X
+            { type:5, mod:0,  key:2,  text:'' }, // K9 Shutdown
+            { type:2, mod:0,  key:2,  text:'' }, // CCW Vol-
+            { type:2, mod:0,  key:1,  text:'' }, // CW  Vol+
+            { type:2, mod:0,  key:3,  text:'' }  // SW  Mute
+          ],
+          [
+            { type:2, mod:0, key:4,  text:'' },  // K1 Play/Pause
+            { type:2, mod:0, key:6,  text:'' },  // K2 Prev
+            { type:2, mod:0, key:5,  text:'' },  // K3 Next
+            { type:1, mod:1, key:29, text:'' },  // K4 Ctrl+Z
+            { type:1, mod:1, key:28, text:'' },  // K5 Ctrl+Y
+            { type:1, mod:4, key:43, text:'' },  // K6 Alt+Tab
+            { type:1, mod:8, key:7,  text:'' },  // K7 Win+D
+            { type:4, mod:0, key:0,  text:'calc' }, // K8 Run calc
+            { type:5, mod:0, key:1,  text:'' },  // K9 Toggle Layer
+            { type:1, mod:1, key:45, text:'' },  // CCW Ctrl+-
+            { type:1, mod:1, key:46, text:'' },  // CW  Ctrl+=
+            { type:5, mod:0, key:1,  text:'' }   // SW  Toggle Layer
+          ]
+        ]
+      };
+    }
+
+    let config = createDefaultConfig();
+    let currentLayer = 0;
+    let selectedSlot = 0;
+    let isRecording = false;
+
+    // Web Serial state
+    let port = null;
+    let reader = null;
+    let writer = null;
+    let readableStreamClosed = null;
+    let writableStreamClosed = null;
+    let isConnected = false;
+    let readLoopActive = false;
+    let pendingResolvers = [];
+
+    // ===================== TIỆN ÍCH HIỂN THỊ =====================
+    function formatSlotShort(s) {
+      if (!s || s.type === 0) return 'Trống';
+      if (s.type === 1) {
+        const parts = [];
+        if (s.mod & 1) parts.push('Ctrl');
+        if (s.mod & 2) parts.push('Shift');
+        if (s.mod & 4) parts.push('Alt');
+        if (s.mod & 8) parts.push('Win');
+        if (s.key > 0) parts.push(HID_SHORT[s.key] || `#${s.key}`);
+        return parts.length ? parts.join('+') : 'Trống';
+      }
+      if (s.type === 2) {
+        const m = MEDIA_LIST.find(x => x[0] === s.key);
+        return m ? m[2] : 'Media';
+      }
+      if (s.type === 3) return s.text ? `"${s.text}"` : 'Chuỗi trống';
+      if (s.type === 4) return s.text ? `Mở: ${s.text}` : 'Mở App';
+      if (s.type === 5) {
+        if (s.key === 2) return `Tắt máy ${(config.shutdownHoldMs / 1000).toFixed(1).replace('.0','')}s`;
+        const sp = SPECIAL_LIST.find(x => x[0] === s.key);
+        return sp ? sp[2] : 'Đặc biệt';
+      }
+      return 'Trống';
+    }
+
+    function sanitizeText(str, maxLen) {
+      return (str || '').replace(/[|\r\n]/g, '').slice(0, maxLen);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    function logLine(text, cls = '') {
+      const box = document.getElementById('consoleLog');
+      const div = document.createElement('div');
+      div.className = cls;
+      const ts = new Date().toLocaleTimeString('vi-VN', { hour12: false });
+      div.textContent = `[${ts}] ${text}`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+    function clearLog() { document.getElementById('consoleLog').innerHTML = ''; }
+
+    function setProgress(show, pct = 0, label = '') {
+      const wrap = document.getElementById('syncWrap');
+      wrap.classList.toggle('show', show);
+      document.getElementById('progressFill').style.width = `${pct}%`;
+      document.getElementById('syncLabel').textContent = label;
+    }
+
+    // ===================== RENDER GIAO DIỆN =====================
+    function renderPad() {
+      const grid = document.getElementById('padGrid');
+      grid.innerHTML = '';
+      const layer = config.layers[currentLayer];
+
+      // Hàng 1: K1..K4 + Núm xoay KY-040
+      for (let i = 0; i < 4; i++) grid.appendChild(makeKeyEl(i, layer[i]));
+
+      const knobWrap = document.createElement('div');
+      knobWrap.className = 'knob-wrap';
+      const knob = document.createElement('div');
+      knob.id = 'visual-knob';
+      knob.className = 'knob-circle' + (selectedSlot >= 9 ? ' selected' : '');
+      knob.innerHTML = '<span class="knob-text">KY-040</span>';
+      knob.onclick = () => selectSlot(11);
+      knobWrap.appendChild(knob);
+      grid.appendChild(knobWrap);
+
+      // Hàng 2: K5..K9
+      for (let i = 4; i < 9; i++) grid.appendChild(makeKeyEl(i, layer[i]));
+
+      // 3 thẻ Encoder bên dưới
+      const encGrid = document.getElementById('encGrid');
+      const encMeta = [
+        [9,  '↺ Xoay trái (CCW)'],
+        [10, '↻ Xoay phải (CW)'],
+        [11, '⬇ Nhấn núm (SW)']
+      ];
+      encGrid.innerHTML = '';
+      for (const [slot, title] of encMeta) {
+        const card = document.createElement('button');
+        card.id = `slot-el-${slot}`;
+        card.className = 'enc-card' + (selectedSlot === slot ? ' selected' : '');
+        card.innerHTML = `<small>${title}</small><strong>${formatSlotShort(layer[slot])}</strong>`;
+        card.onclick = () => selectSlot(slot);
+        encGrid.appendChild(card);
+      }
+
+      document.getElementById('tabLayer0').classList.toggle('active', currentLayer === 0);
+      document.getElementById('tabLayer1').classList.toggle('active', currentLayer === 1);
+      document.getElementById('chkHalfStep').checked = !!config.halfStep;
+      document.getElementById('inpShutdownHold').value = config.shutdownHoldMs;
+      document.getElementById('inpWebUrl').value = config.webUrl || '';
+    }
+
+    function makeKeyEl(slot, data) {
+      const btn = document.createElement('button');
+      btn.id = `slot-el-${slot}`;
+      btn.className = 'keycap' + (selectedSlot === slot ? ' selected' : '');
+      const empty = !data || data.type === 0;
+      btn.innerHTML = `
+        <div class="key-id"><span>K${slot + 1}</span><span class="key-badge ${empty ? 'empty' : ''}"></span></div>
+        <div class="key-label">${formatSlotShort(data)}</div>
+      `;
+      btn.onclick = () => selectSlot(slot);
+      return btn;
+    }
+
+    function renderEditor() {
+      const s = config.layers[currentLayer][selectedSlot];
+      document.getElementById('editorTitle').textContent = `${SLOT_NAMES[selectedSlot]} — Layer ${currentLayer + 1}`;
+      document.getElementById('editorBadge').textContent = `Slot ${selectedSlot}`;
+
+      document.querySelectorAll('.type-btn').forEach(b => {
+        b.classList.toggle('active', Number(b.dataset.type) === s.type);
+      });
+
+      document.getElementById('panelCombo').style.display   = s.type === 1 ? 'flex' : 'none';
+      document.getElementById('panelMedia').style.display   = s.type === 2 ? 'flex' : 'none';
+      document.getElementById('panelText').style.display    = s.type === 3 ? 'flex' : 'none';
+      document.getElementById('panelRun').style.display     = s.type === 4 ? 'flex' : 'none';
+      document.getElementById('panelSpecial').style.display = s.type === 5 ? 'flex' : 'none';
+
+      document.querySelectorAll('.mod-btn').forEach(b => {
+        const bit = Number(b.dataset.mod);
+        b.classList.toggle('active', (s.mod & bit) !== 0);
+      });
+
+      document.getElementById('selHidKey').value = String(s.type === 1 ? s.key : 0);
+      document.getElementById('selMedia').value  = String(s.type === 2 ? (s.key || 1) : 1);
+      document.getElementById('selSpecial').value = String(s.type === 5 ? (s.key || 1) : 1);
+      document.getElementById('inpText').value   = s.type === 3 ? (s.text || '') : '';
+      document.getElementById('inpRun').value    = s.type === 4 ? (s.text || '') : '';
+    }
+
+    function selectSlot(slot) {
+      stopRecording();
+      selectedSlot = slot;
+      renderPad();
+      renderEditor();
+    }
+
+    async function switchLayer(layer) {
+      stopRecording();
+      currentLayer = layer;
+      renderPad();
+      renderEditor();
+      if (isConnected) {
+        try { await sendCmd(`SETLAYER|${layer}`, 'OK|SETLAYER'); } catch {}
+      }
+    }
+
+    function updateCurrentSlot(patch) {
+      const s = config.layers[currentLayer][selectedSlot];
+      Object.assign(s, patch);
+      renderPad();
+      renderEditor();
+    }
+
+    // ===================== GHI PHÍM TỰ ĐỘNG =====================
+    function stopRecording() {
+      isRecording = false;
+      const btn = document.getElementById('btnRecord');
+      btn.classList.remove('recording');
+      btn.textContent = 'Ghi phím tự động (Bấm tổ hợp trên bàn phím)';
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (!isRecording) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const mod = (e.ctrlKey ? 1 : 0) | (e.shiftKey ? 2 : 0) | (e.altKey ? 4 : 0) | (e.metaKey ? 8 : 0);
+      const hid = CODE_TO_HID[e.code];
+      if (hid) {
+        updateCurrentSlot({ type: 1, mod, key: hid, text: '' });
+        stopRecording();
+        showToast(`Đã ghi: ${formatSlotShort(config.layers[currentLayer][selectedSlot])}`);
+      } else {
+        updateCurrentSlot({ type: 1, mod, key: 0, text: '' });
+      }
+    });
+
+    // ===================== GIAO TIẾP WEB SERIAL =====================
+    function setConnectedUI(connected) {
+      isConnected = connected;
+      const pill = document.getElementById('connPill');
+      pill.classList.toggle('connected', connected);
+      document.getElementById('connText').textContent = connected
+        ? 'Đã kết nối Pro Micro (USB)'
+        : 'Chưa kết nối — Chế độ Demo';
+      document.getElementById('btnConnect').textContent = connected ? 'Ngắt kết nối' : 'Kết nối USB';
+      document.getElementById('btnRead').disabled = !connected;
+    }
+
+    async function connectSerial() {
+      if (isConnected) { await disconnectSerial(); return; }
+      if (!('serial' in navigator)) {
+        showToast('Trình duyệt không hỗ trợ Web Serial. Hãy dùng Chrome hoặc Edge!');
+        logLine('Web Serial API không khả dụng (hãy dùng Chrome/Edge qua https hoặc localhost).', 'log-err');
+        return;
+      }
+      try {
+        port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 115200 });
+        const encoder = new TextEncoderStream();
+        writableStreamClosed = encoder.readable.pipeTo(port.writable);
+        writer = encoder.writable.getWriter();
+
+        const decoder = new TextDecoderStream();
+        readableStreamClosed = port.readable.pipeTo(decoder.writable);
+        reader = decoder.readable.getReader();
+
+        readLoopActive = true;
+        readSerialLoop();
+
+        logLine('Đã mở cổng USB Serial 115200 baud. Đang kiểm tra mạch...', 'log-sys');
+        // Chờ ngắn để mạch sẵn sàng
+        await new Promise(r => setTimeout(r, 250));
+        const pong = await sendCmd('PING', 'PONG|MINIPAD9', 2500);
+        logLine(`Mạch phản hồi: ${pong}`, 'log-sys');
+        setConnectedUI(true);
+        showToast('Kết nối MiniPad 9 thành công!');
+        await readConfigFromDevice();
+      } catch (err) {
+        logLine(`Lỗi kết nối: ${err.message}`, 'log-err');
+        showToast('Không thể kết nối: ' + err.message);
+        await disconnectSerial();
+      }
+    }
+
+    async function disconnectSerial() {
+      readLoopActive = false;
+      try { if (reader) { await reader.cancel(); } } catch {}
+      try { if (readableStreamClosed) { await readableStreamClosed.catch(() => {}); } } catch {}
+      try { if (writer) { await writer.close(); } } catch {}
+      try { if (writableStreamClosed) { await writableStreamClosed.catch(() => {}); } } catch {}
+      try { if (port) { await port.close(); } } catch {}
+      reader = null; writer = null; port = null;
+      readableStreamClosed = null; writableStreamClosed = null;
+      setConnectedUI(false);
+      logLine('Đã ngắt kết nối USB.', 'log-sys');
+    }
+
+    async function readSerialLoop() {
+      let buffer = '';
+      try {
+        while (readLoopActive && reader) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += value;
+          let idx;
+          while ((idx = buffer.indexOf('\n')) >= 0) {
+            const line = buffer.slice(0, idx).trim();
+            buffer = buffer.slice(idx + 1);
+            if (line) handleIncomingLine(line);
+          }
+        }
+      } catch (err) {
+        if (readLoopActive) {
+          logLine(`Mất kết nối USB: ${err.message}`, 'log-err');
+          await disconnectSerial();
+        }
+      }
+    }
+
+    function handleIncomingLine(line) {
+      logLine(`← ${line}`, 'log-rx');
+
+      // Sự kiện live từ bàn phím thật
+      if (line.startsWith('EVT|KEY|')) {
+        const [, , lStr, sStr, stStr] = line.split('|');
+        const layer = Number(lStr), slot = Number(sStr), state = Number(stStr);
+        highlightLiveSlot(slot, state === 1);
+        document.getElementById('liveStatus').textContent =
+          `${SLOT_NAMES[slot] || 'Slot ' + slot} (Layer ${layer + 1}) — ${state ? 'ĐANG NHẤN' : 'Đã thả'}`;
+        return;
+      }
+      if (line.startsWith('EVT|LAYER|')) {
+        const layer = Number(line.split('|')[2]);
+        if (layer === 0 || layer === 1) {
+          currentLayer = layer;
+          renderPad();
+          renderEditor();
+          document.getElementById('liveStatus').textContent = `Mạch vừa chuyển sang Layer ${layer + 1}`;
+        }
+        return;
+      }
+
+      // Dữ liệu cấu hình trả về từ GETCFG
+      if (line.startsWith('OPT|')) {
+        const parts = line.split('|');
+        config.halfStep = parts[1] === '1';
+        config.shutdownHoldMs = Number(parts[2]) || 2000;
+        const devLayer = Number(parts[3]);
+        if (devLayer === 0 || devLayer === 1) currentLayer = devLayer;
+        config.webUrl = parts.slice(4).join('|') || '';
+      } else if (line.startsWith('SLOT|')) {
+        const parts = line.split('|');
+        const l = Number(parts[1]), s = Number(parts[2]);
+        if (l >= 0 && l < 2 && s >= 0 && s < 12) {
+          config.layers[l][s] = {
+            type: Number(parts[3]) || 0,
+            mod:  Number(parts[4]) || 0,
+            key:  Number(parts[5]) || 0,
+            text: parts.slice(6).join('|') || ''
+          };
+        }
+      }
+
+      // Giải phóng promise đang chờ phản hồi
+      for (let i = pendingResolvers.length - 1; i >= 0; i--) {
+        const item = pendingResolvers[i];
+        if (line.startsWith(item.expectPrefix) || line.startsWith('ERR|')) {
+          clearTimeout(item.timer);
+          pendingResolvers.splice(i, 1);
+          if (line.startsWith('ERR|')) item.reject(new Error(line));
+          else item.resolve(line);
+        }
+      }
+    }
+
+    function highlightLiveSlot(slot, active) {
+      const el = document.getElementById(`slot-el-${slot}`);
+      if (el) {
+        el.classList.toggle('pressed-live', active);
+        if (slot === 9 || slot === 10) {
+          clearTimeout(el._t);
+          el._t = setTimeout(() => el.classList.remove('pressed-live'), 260);
+        }
+      }
+      if (slot >= 9) {
+        const knob = document.getElementById('visual-knob');
+        if (knob) {
+          knob.classList.toggle('pressed-live', active);
+          if (slot === 9 || slot === 10) {
+            clearTimeout(knob._t);
+            knob._t = setTimeout(() => knob.classList.remove('pressed-live'), 260);
+          }
+        }
+      }
+    }
+
+    async function sendCmd(cmd, expectPrefix, timeoutMs = 2000) {
+      if (!writer) throw new Error('Chưa kết nối mạch');
+      logLine(`→ ${cmd}`, 'log-tx');
+      return new Promise(async (resolve, reject) => {
+        const entry = {
+          expectPrefix,
+          resolve,
+          reject,
+          timer: setTimeout(() => {
+            const idx = pendingResolvers.indexOf(entry);
+            if (idx >= 0) pendingResolvers.splice(idx, 1);
+            reject(new Error(`Quá thời gian chờ phản hồi (${cmd})`));
+          }, timeoutMs)
+        };
+        pendingResolvers.push(entry);
+        try {
+          await writer.write(cmd + '\n');
+        } catch (e) {
+          clearTimeout(entry.timer);
+          reject(e);
+        }
+      });
+    }
+
+    async function readConfigFromDevice() {
+      if (!isConnected) return;
+      try {
+        setProgress(true, 40, 'Đang đọc EEPROM từ mạch...');
+        await sendCmd('GETCFG', 'ENDCFG', 4000);
+        setProgress(true, 100, 'Đọc cấu hình hoàn tất!');
+        renderPad();
+        renderEditor();
+        showToast('Đã tải cấu hình đang lưu trên Pro Micro');
+      } catch (e) {
+        showToast('Lỗi đọc cấu hình: ' + e.message);
+      } finally {
+        setTimeout(() => setProgress(false), 700);
+      }
+    }
+
+    async function saveSingleSlotToDevice() {
+      syncHardwareInputsToConfig();
+      if (!isConnected) {
+        showToast('Đã áp dụng trên bản Demo (Kết nối USB để lưu vào mạch)');
+        return;
+      }
+      try {
+        const s = config.layers[currentLayer][selectedSlot];
+        const cleanTxt = sanitizeText(s.text, 32);
+        s.text = cleanTxt;
+        setProgress(true, 35, 'Đang gửi cấu hình phím...');
+        await sendCmd(`SET|${currentLayer}|${selectedSlot}|${s.type}|${s.mod}|${s.key}|${cleanTxt}`, 'OK|SET');
+        setProgress(true, 70, 'Đang cập nhật tùy chọn...');
+        await sendCmd(`SETOPT|${config.halfStep ? 1 : 0}|${config.shutdownHoldMs}|${sanitizeText(config.webUrl, 56)}`, 'OK|SETOPT');
+        setProgress(true, 95, 'Đang ghi EEPROM...');
+        await sendCmd('SAVE', 'OK|SAVE', 3000);
+        setProgress(true, 100, 'Đã lưu vào EEPROM!');
+        showToast('Đã lưu phím vào bộ nhớ EEPROM của mạch!');
+      } catch (e) {
+        showToast('Lỗi lưu phím: ' + e.message);
+      } finally {
+        setTimeout(() => setProgress(false), 700);
+      }
+    }
+
+    async function saveAllToDevice() {
+      syncHardwareInputsToConfig();
+      if (!isConnected) {
+        showToast('Chế độ Demo: hãy bấm Kết nối USB để lưu vào mạch thật');
+        return;
+      }
+      try {
+        let step = 0;
+        const total = 26;
+        for (let l = 0; l < 2; l++) {
+          for (let i = 0; i < 12; i++) {
+            const s = config.layers[l][i];
+            const txt = sanitizeText(s.text, 32);
+            s.text = txt;
+            step++;
+            setProgress(true, Math.round((step / total) * 100), `Đồng bộ Layer ${l + 1} - Slot ${i}...`);
+            await sendCmd(`SET|${l}|${i}|${s.type}|${s.mod}|${s.key}|${txt}`, 'OK|SET');
+          }
+        }
+        step++;
+        setProgress(true, 92, 'Đồng bộ tùy chọn phần cứng...');
+        await sendCmd(`SETOPT|${config.halfStep ? 1 : 0}|${config.shutdownHoldMs}|${sanitizeText(config.webUrl, 56)}`, 'OK|SETOPT');
+        setProgress(true, 98, 'Đang ghi EEPROM...');
+        await sendCmd('SAVE', 'OK|SAVE', 3000);
+        setProgress(true, 100, 'Lưu toàn bộ thành công!');
+        showToast('Đã lưu trọn bộ 2 Layer vào EEPROM Pro Micro!');
+      } catch (e) {
+        showToast('Lỗi đồng bộ: ' + e.message);
+      } finally {
+        setTimeout(() => setProgress(false), 900);
+      }
+    }
+
+    async function resetDefaults() {
+      if (!confirm('Khôi phục toàn bộ 2 Layer về cấu hình mặc định?')) return;
+      if (isConnected) {
+        try {
+          setProgress(true, 50, 'Đang đặt lại EEPROM...');
+          await sendCmd('RESET', 'OK|RESET', 3000);
+          await readConfigFromDevice();
+          showToast('Đã khôi phục mặc định trên mạch!');
+        } catch (e) {
+          showToast('Lỗi khôi phục: ' + e.message);
+        } finally {
+          setTimeout(() => setProgress(false), 700);
+        }
+      } else {
+        config = createDefaultConfig();
+        renderPad();
+        renderEditor();
+        showToast('Đã khôi phục mặc định (Demo)');
+      }
+    }
+
+    function syncHardwareInputsToConfig() {
+      config.halfStep = document.getElementById('chkHalfStep').checked;
+      let hold = Number(document.getElementById('inpShutdownHold').value) || 2000;
+      hold = Math.max(300, Math.min(10000, hold));
+      config.shutdownHoldMs = hold;
+      config.webUrl = sanitizeText(document.getElementById('inpWebUrl').value.trim(), 56);
+    }
+
+    // ===================== KHỞI TẠO SỰ KIỆN =====================
+    function init() {
+      // Nạp dropdown
+      const selHid = document.getElementById('selHidKey');
+      HID_KEYS.forEach(([id, label]) => {
+        const opt = document.createElement('option');
+        opt.value = id; opt.textContent = label;
+        selHid.appendChild(opt);
+      });
+      const selMedia = document.getElementById('selMedia');
+      MEDIA_LIST.forEach(([id, label]) => {
+        const opt = document.createElement('option');
+        opt.value = id; opt.textContent = label;
+        selMedia.appendChild(opt);
+      });
+      const selSpec = document.getElementById('selSpecial');
+      SPECIAL_LIST.forEach(([id, label]) => {
+        const opt = document.createElement('option');
+        opt.value = id; opt.textContent = label;
+        selSpec.appendChild(opt);
+      });
+
+      // Nạp Preset 1-click
+      const presetGrid = document.getElementById('presetGrid');
+      PRESETS.forEach(p => {
+        const chip = document.createElement('button');
+        chip.className = 'preset-chip';
+        chip.textContent = p.name;
+        chip.onclick = () => {
+          updateCurrentSlot({ type: p.type, mod: p.mod, key: p.key, text: p.text });
+          showToast(`Đã áp dụng preset: ${p.name}`);
+        };
+        presetGrid.appendChild(chip);
+      });
+
+      // Loại hành động
+      document.querySelectorAll('.type-btn').forEach(btn => {
+        btn.onclick = () => {
+          stopRecording();
+          const t = Number(btn.dataset.type);
+          const cur = config.layers[currentLayer][selectedSlot];
+          if (t === 0) updateCurrentSlot({ type: 0, mod: 0, key: 0, text: '' });
+          else if (t === 1) updateCurrentSlot({ type: 1, mod: cur.type === 1 ? cur.mod : 1, key: cur.type === 1 ? cur.key : 6, text: '' });
+          else if (t === 2) updateCurrentSlot({ type: 2, mod: 0, key: cur.type === 2 ? (cur.key || 1) : 1, text: '' });
+          else if (t === 3) updateCurrentSlot({ type: 3, mod: 0, key: 0, text: cur.type === 3 ? cur.text : '' });
+          else if (t === 4) updateCurrentSlot({ type: 4, mod: 0, key: 0, text: cur.type === 4 ? cur.text : 'notepad' });
+          else if (t === 5) updateCurrentSlot({ type: 5, mod: 0, key: cur.type === 5 ? (cur.key || 1) : 1, text: '' });
+        };
+      });
+
+      // Modifiers
+      document.querySelectorAll('.mod-btn').forEach(btn => {
+        btn.onclick = () => {
+          const bit = Number(btn.dataset.mod);
+          const cur = config.layers[currentLayer][selectedSlot];
+          updateCurrentSlot({ type: 1, mod: cur.mod ^ bit });
+        };
+      });
+
+      selHid.onchange   = () => updateCurrentSlot({ type: 1, key: Number(selHid.value) });
+      selMedia.onchange = () => updateCurrentSlot({ type: 2, key: Number(selMedia.value) });
+      selSpec.onchange  = () => updateCurrentSlot({ type: 5, key: Number(selSpec.value) });
+      document.getElementById('inpText').oninput = (e) => updateCurrentSlot({ type: 3, text: sanitizeText(e.target.value, 32) });
+      document.getElementById('inpRun').oninput  = (e) => updateCurrentSlot({ type: 4, text: sanitizeText(e.target.value, 32) });
+
+      document.getElementById('chkHalfStep').onchange = () => { syncHardwareInputsToConfig(); renderPad(); };
+      document.getElementById('inpShutdownHold').onchange = () => { syncHardwareInputsToConfig(); renderPad(); };
+      document.getElementById('inpWebUrl').oninput = () => syncHardwareInputsToConfig();
+
+      document.getElementById('btnRecord').onclick = () => {
+        if (isRecording) { stopRecording(); return; }
+        isRecording = true;
+        const b = document.getElementById('btnRecord');
+        b.classList.add('recording');
+        b.textContent = 'Đang lắng nghe... Hãy bấm tổ hợp phím bất kỳ!';
+      };
+
+      document.getElementById('btnConnect').onclick = connectSerial;
+      document.getElementById('btnRead').onclick = readConfigFromDevice;
+      document.getElementById('btnApplySlot').onclick = saveSingleSlotToDevice;
+      document.getElementById('btnSaveAll').onclick = saveAllToDevice;
+      document.getElementById('btnReset').onclick = resetDefaults;
+
+      // JSON Export / Import
+      document.getElementById('btnExport').onclick = () => {
+        syncHardwareInputsToConfig();
+        const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'minipad9_config.json';
+        a.click();
+        showToast('Đã xuất file minipad9_config.json');
+      };
+      document.getElementById('btnImport').onclick = () => document.getElementById('fileImport').click();
+      document.getElementById('fileImport').onchange = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+          const parsed = JSON.parse(await file.text());
+          if (!parsed.layers || parsed.layers.length !== 2) throw new Error('File JSON không đúng định dạng MiniPad 9');
+          config = parsed;
+          renderPad();
+          renderEditor();
+          showToast('Đã nhập cấu hình JSON (bấm Lưu toàn bộ vào mạch để nạp)');
+        } catch (err) {
+          showToast('Lỗi nhập JSON: ' + err.message);
+        }
+        e.target.value = '';
+      };
+
+      // Help modal
+      document.getElementById('btnGuide').onclick = () => document.getElementById('helpModal').classList.add('open');
+      document.getElementById('helpModal').onclick = (e) => { if (e.target.id === 'helpModal') closeHelp(); };
+
+      renderPad();
+      renderEditor();
+      logLine('MiniPad 9 Studio sẵn sàng. Nạp MiniPad9_Firmware.ino vào Pro Micro rồi bấm Kết nối USB.', 'log-sys');
+    }
+
+    function closeHelp() { document.getElementById('helpModal').classList.remove('open'); }
+    init();
+  </script>
+</body>
+</html>

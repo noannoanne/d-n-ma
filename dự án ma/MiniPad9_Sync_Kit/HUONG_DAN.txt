@@ -1,0 +1,29 @@
+MINIPAD 9 STUDIO - BO CODE DONG BO FIRMWARE & WEB APP
+======================================================
+
+Trong thu muc nay gom:
+1. MiniPad9_Firmware/MiniPad9_Firmware.ino  -> Nap vao Arduino Pro Micro (1 lan duy nhat)
+2. MiniPad9_Studio.html                     -> Mo bang Chrome/Edge de custom phim
+
+CACH NAP FIRMWARE VAO ARDUINO PRO MICRO (ATmega32U4):
+1. Giai nen file zip nay ra thu muc rieng.
+2. Mo Arduino IDE -> vao Library Manager -> tim va cai thu vien "HID-Project" (tac gia NicoHood).
+3. Mo file MiniPad9_Firmware/MiniPad9_Firmware.ino.
+4. Vao Tools -> Board -> Arduino AVR Boards -> chon "Arduino Leonardo".
+5. Vao Tools -> Port -> chon cong COM cua Pro Micro.
+6. Bam Upload.
+
+CACH DONG BO VOI WEB APP:
+1. Mo file MiniPad9_Studio.html bang Chrome hoac Edge.
+   (Neu mo truc tiep file:/// bi trinh duyet chan USB, hay doi ten thanh index.html
+    va day len GitHub Pages hoac chay localhost).
+2. Bam "Ket noi USB" -> chon cong COM "Arduino Leonardo".
+3. Chinh phim theo y muon -> bam "Luu toan bo vao mach".
+4. Cau hinh da luu vao EEPROM, rut cam sang may khac van chay binh thuong!
+
+LUU Y PHAN CUNG:
+- Hang tren (K1..K4): A2 | Hang duoi (K5..K9): A1
+- Cot trai -> phai: D9, D8, D7, D6, D5
+- Diode 1N4148: vach den quay ve phia day cot (D5..D9), ke ca K9
+- KY-040: CLK -> D2, DT -> D3, SW -> D4, (+) -> VCC, GND -> GND
+  (Neu chan 2, 3 khong nhan encoder: sua ENC_CLK=14, ENC_DT=15 trong file .ino)
